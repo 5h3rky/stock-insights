@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { z } from 'zod';
@@ -21,8 +21,12 @@ if (!config.password && !local) { console.error('Refusing to start: set APP_PASS
 
 class Bad extends Error { status: number; constructor(m: string, status = 400) { super(m); this.status = status; } }
 const hash = (s: string) => createHash('sha256').update(s).digest();
+const sign = (exp: number) => createHmac('sha256', config.password).update(`session:${exp}`).digest('base64url');
+const SESSION = 30 * 86400;
 const authed = (q: IncomingMessage) => {
   if (!config.password) return true;
+  const [exp, mac] = (/(?:^|; )session=([^;]+)/.exec(q.headers.cookie ?? '')?.[1] ?? '').split('.');
+  if (exp && mac && Number(exp) > now() && timingSafeEqual(hash(mac), hash(sign(Number(exp))))) return true;
   const given = Buffer.from((q.headers.authorization ?? '').replace(/^Basic /, ''), 'base64').toString();
   return timingSafeEqual(hash(given.slice(given.indexOf(':') + 1)), hash(config.password));
 };
@@ -103,7 +107,23 @@ const routes: Record<string, Handler> = {
   'PUT /api/settings': async q => { const s = await body(q, Settings); kvSet('settings', s); return s; },
 };
 
-const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
+/** Files a phone fetches without signing in, to draw the sign-in page and the home-screen icon. */
+const PUBLIC = new Set(['/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-512.png', '/styles.css', '/vendor/instrument.woff2']);
+let misses: number[] = [];
+async function login(q: IncomingMessage, r: ServerResponse) {
+  misses = misses.filter(t => now() - t < 600);
+  let s = ''; for await (const c of q) { s += c; if (s.length > 2000) throw new Bad('Too large', 413); }
+  if (misses.length >= 10) return loginPage(r, 'Too many wrong passwords. Try again in ten minutes.', 429);
+  if (!timingSafeEqual(hash(new URLSearchParams(s).get('password') ?? ''), hash(config.password))) { misses.push(now()); return loginPage(r, 'That password is not right.', 401); }
+  const exp = now() + SESSION, secure = q.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  r.writeHead(303, { location: '/', 'set-cookie': `session=${exp}.${sign(exp)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION}${secure}` }); r.end();
+}
+function loginPage(r: ServerResponse, problem = '', status = 401) {
+  r.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  r.end(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Sign in | Stock Insights</title><link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-180.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/styles.css"><main style="max-width:24rem;padding-top:16vh"><form class="card stack" method="post" action="/login"><h1>Stock Insights</h1>${problem ? `<p class="down" role="alert">${problem}</p>` : ''}<label>Password<input type="password" name="password" autocomplete="current-password" required autofocus></label><button class="primary">Sign in</button></form></main></html>`);
+}
+
+const TYPES: Record<string, string> = { '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
 const VENDOR: Record<string, string> = {
   '/vendor/charts.mjs': 'node_modules/lightweight-charts/dist/lightweight-charts.standalone.production.mjs',
   '/vendor/instrument.woff2': 'node_modules/@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
@@ -114,7 +134,8 @@ export const server = createServer(async (q, r) => {
   r.setHeader('content-security-policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   try {
     if (u.pathname === '/healthz') return json(r, { ok: true });
-    if (!authed(q)) { r.writeHead(401, { 'www-authenticate': 'Basic realm="Stock Insights"' }); return r.end('Password required'); }
+    if (q.method === 'POST' && u.pathname === '/login' && config.password) return await login(q, r);
+    if (!PUBLIC.has(u.pathname) && !authed(q)) return u.pathname.startsWith('/api/') ? json(r, { error: 'Sign in again: reload the page.' }, 401) : loginPage(r);
     if (u.pathname.startsWith('/api/')) {
       if (q.headers['sec-fetch-site'] === 'cross-site') throw new Bad('Cross-site request blocked', 403);
       const h = routes[`${q.method} ${u.pathname}`]; if (!h) throw new Bad('Not found', 404);

@@ -69,4 +69,14 @@ table { width: 100%; border-collapse: collapse; margin-top: .7rem; } th { text-a
   .top { flex-wrap: wrap; gap: .4rem 1rem; } #search { order: 3; flex: 1 0 100%; max-width: none; } nav { gap: .9rem; font-size: .92rem; } .top3 { grid-template-columns: 1fr; } #chart { height: 320px; }
   .seat, .scale { grid-template-columns: minmax(0, 1fr); gap: .25rem; } .pick { grid-template-columns: 4.6rem minmax(0, 1fr) auto; gap: .7rem; } .pick svg { display: none; } .card { padding: 1rem; }
 }
+@media (max-width: 720px) {
+  /* thumb-reach tab bar; the safe-area inset keeps it clear of the iPhone home indicator */
+  nav { position: fixed; inset: auto 0 0; z-index: 15; margin: 0; gap: 0; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav a { flex: 1; text-align: center; padding: .95rem 0; font-size: .95rem; } nav a[aria-current] { color: var(--brand); font-weight: 650; box-shadow: inset 0 3px 0 var(--brand); }
+  .top { padding-top: max(.6rem, env(safe-area-inset-top)); position: static; } .brand { display: none; } #search { order: 0; }
+  body { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); } #toast { bottom: calc(4.6rem + env(safe-area-inset-bottom)); }
+  .call-first > :last-child { order: -1; }
+  input, select { font-size: 16px; } /* below 16px, iPhones zoom the page on focus */
+  .pick { grid-template-columns: minmax(0, 1fr) auto; } .pick > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+}
 @media (prefers-reduced-motion: reduce) { *, ::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
