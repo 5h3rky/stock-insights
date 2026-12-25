@@ -51,8 +51,20 @@ Rules that code enforces, whatever Claude says:
 
 - Every price, probability and position size is calculated in code. Claude may shade a calculated score by 0.3 at most.
 - BUY or SELL needs a majority of the seven votes and a strong enough weighted score. The main brain can keep that call or make it more cautious, never bolder.
-- New trades are blocked within two days of earnings (except long term), after losing 3% in 24 hours, above 6% total open risk, on stale prices, or when the simulated result is clearly negative.
+- New trades are blocked within two days of earnings (except long term), after losing 3% in 24 hours, above 6% total open risk, on stale prices, when the simulated result is clearly negative, or when the same rules have not made money on that instrument over 30 or more past trades.
 - Positions are capped by your risk setting, and by 25% of the account for stocks or 10x for forex.
+
+## What real data showed
+
+Checked on 25 December 2026 with AAPL, 1155.KL, EUR/USD, USD/JPY and BRK.B, average result per trade after estimated costs, in multiples of the amount risked:
+
+| Style | Result | Reading |
+|---|---|---|
+| Day | -0.54 to +0.02 | Loses money on four of the five |
+| Swing | -0.07 to +0.10 | About break-even: no proven edge |
+| Long term | +0.04 to +0.58 | Only 11 to 16 trades each, in mostly rising markets |
+
+So the chart rules alone are not a reason to trade. Whether the news reading adds anything is unknown until the desk has built up its own record.
 
 ## What it does not do
 

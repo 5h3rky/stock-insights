@@ -147,6 +147,15 @@ const yahooNews = (d: any): NewsItem[] => (d.news ?? []).map((n: any) => ({
   id: `y${n.uuid}`, title: String(n.title ?? ''), url: safeUrl(n.link), source: String(n.publisher ?? 'Yahoo Finance'), t: n.providerPublishTime,
   summary: '', tickers: (n.relatedTickers ?? []).map(String),
 }));
+async function yahooNewsFor(i: Instrument): Promise<NewsItem[]> {
+  // Yahoo files dollar pairs under the other currency alone: USD/JPY news is under JPY=X.
+  const sym = i.kind === 'forex' && i.symbol.startsWith('USD/') ? `${i.symbol.slice(4)}=X` : yahooSym(i);
+  const bySymbol = yahooNews(await yahooSearch(sym, 20, 0));
+  if (bySymbol.length || i.kind === 'forex') return bySymbol;
+  // Some listings (BRK-B, most non-US shares) only have stories under the company name.
+  const c = (await yahooSearch(sym, 0, 1)).quotes?.[0], name = String(c?.longname ?? c?.shortname ?? '').replace(/,? (inc|corp|corporation|company|berhad|bhd|plc|ltd|limited|co)\b.*$/i, '');
+  return name ? yahooNews(await yahooSearch(name, 20, 0)) : [];
+}
 /** Gathers from every configured source, because coverage matters more than speed here. */
 async function gather(tries: Promise<NewsItem[]>[]): Promise<NewsItem[]> {
   const done = await Promise.allSettled(tries), ok = done.filter(r => r.status === 'fulfilled');
@@ -160,7 +169,7 @@ async function gather(tries: Promise<NewsItem[]>[]): Promise<NewsItem[]> {
 export function getNews(i: Instrument): Promise<NewsItem[]> {
   return cached(`n:${i.symbol}`, 600, () => {
     if (config.synthetic) return Promise.resolve(fakeNews(i.symbol));
-    const jobs = [yahooSearch(i.kind === 'forex' ? yahooSym(i) : i.symbol, 20, 0).then(yahooNews)];
+    const jobs = [yahooNewsFor(i)];
     if (config.finnhub && i.kind === 'stock' && !isForeign(i.symbol)) { jobs.push((async () => { spend.finnhub(); return finnhubNews(await get(`https://finnhub.io/api/v1/company-news?symbol=${encodeURIComponent(i.symbol)}&from=${day(-7)}&to=${day()}`, { 'X-Finnhub-Token': config.finnhub })); })()); }
     if (config.finnhub && i.kind === 'forex') jobs.push((async () => { spend.finnhub(); return finnhubNews(await get('https://finnhub.io/api/v1/news?category=forex', { 'X-Finnhub-Token': config.finnhub })); })());
     return gather(jobs);
@@ -169,7 +178,7 @@ export function getNews(i: Instrument): Promise<NewsItem[]> {
 export function getMarketNews(): Promise<NewsItem[]> {
   return cached('n:market', 600, () => {
     if (config.synthetic) return Promise.resolve(['NVDA', 'AAPL', 'EUR/USD', 'AMD'].flatMap(s => fakeNews(s).slice(0, 3)));
-    const jobs = ['stock market today', 'forex'].map(q => yahooSearch(q, 15, 0).then(yahooNews));
+    const jobs = ['SPY', 'QQQ', 'EURUSD=X'].map(q => yahooSearch(q, 15, 0).then(yahooNews));
     if (config.finnhub) jobs.push((async () => { spend.finnhub(); return finnhubNews(await get('https://finnhub.io/api/v1/news?category=general', { 'X-Finnhub-Token': config.finnhub })); })());
     return gather(jobs);
   });

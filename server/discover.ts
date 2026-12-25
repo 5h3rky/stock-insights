@@ -10,6 +10,9 @@ import type { NewsItem, SocialPost } from './types.ts';
 const LARGE = 'AAPL MSFT NVDA AMZN GOOGL META TSLA AVGO AMD NFLX COST JPM V LLY PLTR CRM ORCL UBER COIN SHOP MU INTC QCOM ARM SMCI'.split(' ');
 const NOT_TICKERS = new Set('ALL ARE FOR NOW NEW CEO CFO USA IPO ETF EPS ATH FDA SEC IRS LOL IMO YOLO EDIT TLDR GDP CPI FED'.split(' '));
 
+// Funds, not companies: they would crowd out the stocks this scan is for.
+const FUNDS = new Set('SPY IVV VOO VTI QQQ QQQM DIA IWM XLF XLK XLE XLV XLY XLP XLI XLU XLB XLC XLRE SMH SOXX SOXL SOXS TQQQ SQQQ SPXL SPXS UVXY VXX GLD SLV TLT HYG LQD EEM EFA VEA VWO ARKK VUG VTV SCHD BND AGG'.split(' '));
+
 /** Counts how many posts mention each ticker. A bare word only counts if it is already a known ticker. */
 export function countMentions(posts: SocialPost[], known: Set<string>) {
   const m = new Map<string, number>();
@@ -33,7 +36,7 @@ async function run() {
   for (const a of news) for (const t of a.tickers) heads.set(t, (heads.get(t) ?? 0) + 1);
   const talk = countMentions(hot, new Set([...LARGE, ...movers, ...heads.keys()]));
   const buzz = (s: string) => (talk.get(s) ?? 0) * 2 + (heads.get(s) ?? 0) + (movers.includes(s) ? 1.5 : 0);
-  const pool = [...new Set([...talk.keys(), ...heads.keys(), ...movers, ...LARGE])].filter(s => /^[A-Z]{1,5}(\.[AB])?$/.test(s)).sort((a, b) => buzz(b) - buzz(a)).slice(0, 40);
+  const pool = [...new Set([...talk.keys(), ...heads.keys(), ...movers, ...LARGE])].filter(s => /^[A-Z]{1,5}(\.[AB])?$/.test(s) && !FUNDS.has(s)).sort((a, b) => buzz(b) - buzz(a)).slice(0, 40);
   const picks: Pick[] = []; let failed = 0;
   for (const s of pool) try {
     const inst = parseInstrument(s), c = closedBars((await market.candles(s, '1day')).candles, 86400, inst.kind, true), f = features(c), i = c.length - 1, sig = signalAt(f, i);

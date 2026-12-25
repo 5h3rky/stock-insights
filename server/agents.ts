@@ -83,6 +83,8 @@ export async function analyse(input: string, style: Style, { ai = true, emit = (
   if (book.openRisk + (size?.riskMoney ?? 0) > 0.06 * set.account) vetoes.push('open trades would put more than 6% of the account at risk');
   if (size && size.units === 0) vetoes.push('the smallest position is already larger than your risk limit allows');
   if (sim.trade!.ev < -0.15) vetoes.push(`simulations of this trade lose ${n(-sim.trade!.ev)} times the risk on average`);
+  // Rules that have not paid on this instrument before get no money now.
+  if (bt.trades >= 30 && bt.expectancy <= 0) vetoes.push(`these rules have not made money on ${inst.symbol} in the past (${n(bt.expectancy)} times the risk per trade over ${bt.trades} trades)`);
   const staleDays = (Date.now() / 1000 - series.candles.at(-1)!.t) / 86400;
   if (staleDays > (style === 'long' ? 14 : 5)) vetoes.push(`the newest price is ${Math.round(staleDays)} days old`);
   if (!quote) flags.push('No live price, so levels use the last candle');
@@ -92,7 +94,8 @@ export async function analyse(input: string, style: Style, { ai = true, emit = (
   const atrPct = plan.atr / price, volNow = f.vol[i]!, volRank = f.vol.filter(v => v <= volNow).length / f.vol.filter(v => !Number.isNaN(v)).length;
   if (volRank > 0.9) flags.push('Volatility is higher than in 90% of recent history');
   if (higher && hs * dir < -0.2) flags.push(`The ${cfg.higher} trend points the other way`);
-  if (bt.trades >= 20 && bt.expectancy < 0) flags.push(`These rules lost money on ${inst.symbol} in the past (${n(bt.expectancy)}R per trade)`);
+  if (bt.trades < 30) flags.push(`Only ${bt.trades} past trades to judge these rules by, which is too few to trust`);
+  else if (bt.expectancy < 0.1) flags.push(`These rules have barely paid on ${inst.symbol} in the past (${n(bt.expectancy)} times the risk per trade)`);
   const riskScore = clamp(0.15 + flags.length * 0.15 + (volRank > 0.9 ? 0.1 : 0), 0, 1);
 
   // ---- calculated votes ----
