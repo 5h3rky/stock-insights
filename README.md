@@ -34,6 +34,15 @@ Check each provider's current free limits and terms; several allow personal use 
 
 On Render: New > Blueprint, pick this repository, fill in the keys. `render.yaml` uses a paid plan because the free one sleeps, which would stop alerts. Any host that runs the `Dockerfile` with a disk mounted at `/data` works too.
 
+## On your phone
+
+Deploy first, so the site has an `https` address, then open it on the phone and sign in.
+
+- iPhone (Safari): Share > Add to Home Screen
+- Android (Chrome): menu > Add to Home screen, or Install app
+
+You stay signed in for 30 days. It needs a connection: prices are never shown from an old saved copy.
+
 ## The agents
 
 | Agent | Works from |

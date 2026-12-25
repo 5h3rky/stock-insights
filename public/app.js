@@ -173,7 +173,7 @@ async function instrumentPage(symbol) {
   document.title = `${symbol} | Stock Insights`;
   const price = h('span.price', null, '\u2026'), change = h('span'), stamp = h('span.small.dim'), chart = chartCard(symbol), side = h('div'), deskBox = h('div'), rest = h('div.stack'), run = h('button.primary', null, 'Analyse now');
   let seq = 0;
-  view.replaceChildren(h('div.head.row.between', null, h('div', null, h('h1', null, symbol), h('div.row', null, price, change, stamp)), h('div.row', null, seg('Trading style', STYLES, style, k => { style = localStorage.style = k; route(); }), run)), h('div.stack', null, h('div.two', null, chart.el, side), deskBox, rest));
+  view.replaceChildren(h('div.head.row.between', null, h('div', null, h('h1', null, symbol), h('div.row', null, price, change, stamp)), h('div.row', null, seg('Trading style', STYLES, style, k => { style = localStorage.style = k; route(); }), run)), h('div.stack', null, h('div.two.call-first', null, chart.el, side), deskBox, rest));
   const show = a => { const r = resultCards(a), d = deskCard(); side.replaceChildren(r.verdict); deskBox.replaceChildren(d.el); a.votes.forEach(d.vote); d.brain(a); rest.replaceChildren(...r.rest); chart.setPlan(a.plan); run.textContent = 'Analyse again'; };
   const analyse = act(async () => {
     const me = ++seq, d = deskCard(); deskBox.replaceChildren(d.el); rest.replaceChildren(); const msg = h('p.dim', null, 'Starting'); side.replaceChildren(h('section.card', null, h('h2', null, 'The desk is working'), h('div.gap', null, msg)));
