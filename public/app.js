@@ -80,7 +80,7 @@ async function discoverPage() {
 
 // ---------- one instrument ----------
 const AGENTS = { market: 'Market analyst', time: 'Time Machine', entry: 'Entry timer', exit: 'Exit planner', risk: 'Risk manager', alert: 'Price alert', earnings: 'Earnings analyst' };
-const STYLES = { day: 'Day', swing: 'Swing', long: 'Long term' }, INTERVALS = { '15min': '15 min', '1h': '1 hour', '1day': 'Day', '1week': 'Week' }, SEC = { '15min': 900, '1h': 3600, '1day': 86400, '1week': 604800 }, DEFAULT = { day: '15min', swing: '1day', long: '1week' };
+const STYLES = { day: 'Day', swing: 'Swing', long: 'Long term' }, INTERVALS = { '15min': '15 min', '1h': '1 hour', '1day': 'Day', '1week': 'Week' }, SEC = { '15min': 900, '1h': 3600, '1day': 86400, '1week': 604800 }, DEFAULT = { day: '15min', swing: '1day', long: '1day' };
 let style = localStorage.style in STYLES ? localStorage.style : 'swing';
 const seg = (label, opts, cur, pick) => h('div.seg', { role: 'group', 'aria-label': label }, Object.entries(opts).map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === cur), onclick: e => { for (const b of e.currentTarget.parentNode.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); pick(k); } }, t)));
 
@@ -132,10 +132,16 @@ function deskCard() {
     const dot = h('span.dot', { style: '--x:0;--s:10px' }), text = h('div.small.dim', null, 'Waiting'), vote = h('span.vote');
     el.append(h(`div.seat${id === 'brain' ? '.brain' : ''}`, null, h('div', null, h('div', null, id === 'brain' ? h('b', null, 'Main brain') : AGENTS[id]), vote), h('div.rail', { role: 'img', 'aria-label': 'No vote yet' }, dot), text)); seats[id] = { dot, text, vote, row: el.lastChild };
   }
-  const put = (id, v) => { const s = seats[id]; s.row.classList.remove('thinking'); s.dot.style.cssText = `--x:${v.score};--s:${8 + 12 * v.confidence}px`; s.dot.setAttribute('class', `dot ${v.vote}`); s.vote.textContent = v.vote; s.vote.className = `vote ${v.vote}`; s.dot.parentNode.setAttribute('aria-label', `Score ${v.score.toFixed(2)} from -1 sell to 1 buy`); s.text.className = ''; s.text.replaceChildren(v.reasons ? h('details', null, h('summary', null, v.headline), h('ul', null, v.reasons.map(r => h('li', null, r)), v.concern && h('li', null, `Doubt: ${v.concern}`), h('li', null, v.by === 'claude' ? 'Argued by Claude on calculated numbers' : 'Calculated vote'))) : v.headline); };
+  const put = (id, v) => { const s = seats[id]; s.row.classList.remove('thinking'); s.dot.style.cssText = `--x:${v.score};--s:${8 + 12 * v.confidence}px`; s.dot.setAttribute('class', `dot ${v.vote}`); s.vote.textContent = v.vote; s.vote.className = `vote ${v.vote}`; s.dot.parentNode.setAttribute('aria-label', `Score ${v.score.toFixed(2)} from -1 sell to 1 buy`); s.text.className = ''; s.text.replaceChildren(v.reasons ? h('details', null, h('summary', null, v.headline), h('ul', null, v.reasons.map(r => h('li', null, r)), v.concern && h('li', null, `Doubt: ${v.concern}`), v.changed && h('li', null, `Moved after the debate (was ${v.changed.from}): ${v.changed.why}`), h('li', null, v.by === 'claude' ? 'Argued by Claude on calculated numbers' : 'Calculated vote'))) : v.headline); };
   return { el, stage(id, t) { const s = seats[id]; if (s) { s.row.classList.add('thinking'); s.text.textContent = t; } }, vote: v => put(v.agent, v), brain: a => put('brain', { score: a.score, confidence: 1, vote: a.call, headline: a.agree === a.total ? `Unanimous: all ${a.total} agents voted ${a.call}.` : `${a.agree} of ${a.total} agents voted ${a.call}. Weighted score ${a.score.toFixed(2)}.` }) };
 }
 
+function debateCard(d) {
+  const side = (name, cls, s) => h('div', null, h(`h3.${cls}`, null, name), h('p', { style: 'margin-top:.35rem' }, s.argument), h('ul.points.small', null, s.points.map(x => h('li', null, x))),
+    h('p.small.gap', null, h('b', null, 'Answer: '), s.rebuttal), h('p.small.dim', null, `Concedes: ${s.concede}`), s.unsupported.length ? h('p.small.down', null, `Figures not found in the data: ${s.unsupported.join(', ')}`) : null);
+  return h('section.card.pop', null, h('h2', null, 'The debate'), h('div.sides', null, side('\u25B2 The case for up', 'up', d.bull), side('\u25BC The case for down', 'down', d.bear)),
+    h('p.small.gap', null, d.changes.length ? `Changed after hearing it: ${d.changes.map(c => `${AGENTS[c.agent]} (${c.fromVote === c.toVote ? `${c.from.toFixed(2)} to ${c.to.toFixed(2)}` : `${c.fromVote} to ${c.toVote}`})`).join(', ')}.` : 'No agent changed its vote.'));
+}
 function resultCards(a) {
   const p = a.plan, dir = p.dir > 0 ? 'Long' : 'Short', fx = a.instrument.kind === 'forex', lot = fx ? 100000 : 1, tr = a.sim.trade, b = a.backtest;
   const verdict = h('section.card', null, h('div.row.between', null, h(`div.call.pop.${a.call}`, null, a.call), h('div.small.dim', { style: 'text-align:right' }, `${a.styleLabel} view`, h('br'), when(a.at))), h('p.gap', null, a.brain.summary),
@@ -166,7 +172,7 @@ function resultCards(a) {
 
   const people = h('section.card', null, h('h2', null, 'What people say'), a.ratings ? h('p.gap', null, `Professional analysts: ${a.ratings.buy} buy, ${a.ratings.hold} hold, ${a.ratings.sell} sell.`) : null, a.crowd ? h('p.gap', null, a.crowd) : null, a.posts.length ? h('ul.news.gap', null, a.posts.slice(0, 8).map(x => h('li', null, link(x.url, x.title), h('span.meta', null, `${x.sub}, ${x.score} points, ${x.comments} comments, ${ago(x.t)}`)))) : h('p.empty', null, 'No Reddit posts found this week.'));
   const news = h('section.card', null, h('h2', null, 'Latest news'), h('div.scroll', { tabindex: 0, 'aria-label': 'Latest news' }, newsList(a.news)));
-  return { verdict, rest: [a.notes.length ? h('div.note.small', null, a.notes.join('. ') + '.') : null, top3, h('div.half', null, h('div.stack', null, plan, risk, people), h('div.stack', null, time, earn)), news].filter(Boolean) };
+  return { verdict, rest: [a.notes.length ? h('div.note.small', null, a.notes.join('. ') + '.') : null, a.debate ? debateCard(a.debate) : null, top3, h('div.half', null, h('div.stack', null, plan, risk, people), h('div.stack', null, time, earn)), news].filter(Boolean) };
 }
 
 async function instrumentPage(symbol) {
@@ -183,7 +189,7 @@ async function instrumentPage(symbol) {
       const dec = new TextDecoder(), rd = r.body.getReader(); let buf = '', done = null;
       for (;;) {
         const { value, done: end } = await rd.read(); if (end) break; buf += dec.decode(value, { stream: true }); const parts = buf.split('\n'); buf = parts.pop();
-        for (const line of parts) { const e = JSON.parse(line); if (me !== seq) return; if (e.type === 'stage') { msg.textContent = e.text; d.stage(e.agent, e.text); } else if (e.type === 'vote') d.vote(e.vote); else if (e.type === 'error') throw new Error(e.message); else if (e.type === 'done') done = e.analysis; }
+        for (const line of parts) { const e = JSON.parse(line); if (me !== seq) return; if (e.type === 'stage') { msg.textContent = e.text; d.stage(e.agent, e.text); } else if (e.type === 'vote') d.vote(e.vote); else if (e.type === 'debate') rest.replaceChildren(debateCard(e.debate)); else if (e.type === 'error') throw new Error(e.message); else if (e.type === 'done') done = e.analysis; }
       }
       if (!done) throw new Error('The connection dropped before the analysis finished. Try again.');
       if (side.isConnected) show(done); loadStatus();
@@ -195,14 +201,14 @@ async function instrumentPage(symbol) {
   es.addEventListener('problem', () => { if (prev === undefined) price.textContent = 'No live price'; else stamp.textContent = 'Live price paused'; });
   try {
     const a = await api(`/analysis?symbol=${encodeURIComponent(symbol)}&style=${style}`); if (!side.isConnected || seq) return;
-    if (a) show(a); else side.replaceChildren(h('section.card', null, h('h2', null, 'No analysis yet'), h('p.gap', null, `Run the eight agents on ${symbol}. ${status.ai ? 'With Claude reading the news, expect a minute or two.' : 'Claude is off, so votes will come from calculations only.'}`), h('button.primary.gap', { onclick: () => run.click() }, 'Analyse now')));
+    if (a) show(a); else side.replaceChildren(h('section.card', null, h('h2', null, 'No analysis yet'), h('p.gap', null, `Run the eight agents on ${symbol}. ${status.ai ? 'With Claude reading the news and debating, expect a few minutes.' : 'Claude is off, so votes will come from calculations only.'}`), h('button.primary.gap', { onclick: () => run.click() }, 'Analyse now')));
   } catch (e) { side.replaceChildren(failed(e)); }
 }
 
 // ---------- money ----------
 async function moneyPage() {
   document.title = 'Money | Stock Insights';
-  const d = await api('/ledger'), s = (await loadStatus()).scorecard, f = {};
+  const d = await api('/ledger'), { scorecard: s, skill: k } = await loadStatus(), f = {};
   const field = (k, label, extra) => h('label', null, label, f[k] = h('input', { type: 'number', min: 0, step: 'any', ...extra }));
   const curve = h('section.card', null, h('h2', null, 'Profit and loss over time'));
   if (d.curve.length > 1) plot(curve, { series: [0, ...d.curve.map(x => x.v)], zero: true, axis: usd, x: i => i ? when(d.curve[i - 1].t) : 'Start', fmt: i => usd(i ? d.curve[i - 1].v : 0) }); else curve.append(h('p.empty', null, 'Close two or more trades to see this chart.'));
@@ -215,6 +221,7 @@ async function moneyPage() {
     h('section.card', null, h('h2', null, 'Record a trade'), add),
     h('section.card', null, h('h2', null, 'Open trades'), d.open.length ? h('div.wide', null, h('table', null, h('thead', null, h('tr', null, ['Symbol', 'Side', 'Size', 'Entry', 'Now', 'Result', ''].map(x => h('th', null, x)))), h('tbody', null, d.open.map(t => { const x = h('input', { type: 'number', step: 'any', value: t.price ?? t.entry, 'aria-label': `Exit price for ${t.symbol}`, style: 'width:8.5rem' }); return h('tr', null, h('td', null, h('a', { href: `#/s/${encodeURIComponent(t.symbol)}` }, t.symbol)), h('td', null, side(t)), h('td', null, size(t)), h('td', null, num(t.entry)), h('td', null, t.price === null ? 'n/a' : num(t.price)), h('td', null, t.pnl === null ? 'n/a' : signed(t.pnl)), h('td', null, h('div.row', null, x, h('button', { onclick: act(async () => { await api('/trades/close', 'POST', { id: t.id, exit: Number(x.value) }); refresh(); }) }, 'Close')))); })))) : h('p.empty', null, 'No open trades.')),
     h('div.half', null, curve, h('section.card', null, h('h2', null, "The desk's own record"), h('p.small.dim', null, 'Every BUY and SELL call is checked later against what the price did. Judge the agents by this before trusting them with real money.'), h('dl.stats', null, [['Calls checked', s.scored], ['Made money', s.scored ? `${s.wins} (${pct(s.wins / s.scored)})` : 'n/a'], ['Average result', s.averageR === null ? 'n/a' : `${s.averageR.toFixed(2)}R`], ['Still open', s.pending]].map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))), s.scored < 30 ? h('p.small.dim.gap', null, 'Fewer than 30 checked calls is too few to mean anything.') : null)),
+    h('section.card', null, h('h2', null, 'Who has been right'), h('p.small.dim', null, 'Every vote is checked later, even on WAIT days. Agents that prove right get more say, slowly at first so that early luck does not count for much.'), h('div.wide', null, h('table', null, h('thead', null, h('tr', null, h('th', null, 'Agent'), h('th.n', null, 'Votes checked'), h('th.n', null, 'Right direction'), h('th.n', null, 'Say in the decision'))), h('tbody', null, Object.entries(k.agents).map(([id, v]) => h('tr', null, h('td', null, AGENTS[id]), h('td.n', null, v.n), h('td.n', null, v.right === null ? 'n/a' : pct(v.right)), h('td.n', null, `${v.factor.toFixed(2)}x`)))))), h('p.small.gap', null, k.claude.n ? `When Claude changed a calculated score, it moved the right way ${pct(k.claude.right)} of the time (${k.claude.n} checked). ${k.claude.n < 100 ? 'Too few to judge yet.' : k.claude.right > .53 ? 'It is helping.' : 'It is not clearly helping.'}` : "Whether Claude's reasoning improves the votes will show here once some have been checked.")),
     d.history.length ? h('section.card', null, h('h2', null, 'Closed trades'), h('div.wide', null, h('table', null, h('thead', null, h('tr', null, ['Closed', 'Symbol', 'Side', 'Size', 'Entry', 'Exit', 'Result'].map(x => h('th', null, x)))), h('tbody', null, d.history.map(t => h('tr', null, h('td', null, when(t.closed)), h('td', null, t.symbol), h('td', null, side(t)), h('td', null, size(t)), h('td', null, num(t.entry)), h('td', null, num(t.exit)), h('td', null, signed(t.pnl)))))))) : null));
 }
 
@@ -227,10 +234,10 @@ async function alertsPage() {
 
 async function settingsPage() {
   document.title = 'Settings | Stock Insights';
-  const st = await loadStatus(), s = st.settings, acc = h('input', { type: 'number', min: 1, step: 'any', value: s.account, required: true }), risk = h('input', { type: 'number', min: .1, max: 5, step: .1, value: s.riskPct, required: true }), watch = h('input', { value: s.watchlist.join(', ') }), auto = h('input', { type: 'checkbox', checked: s.autoAlert }), ai = h('input', { type: 'checkbox', checked: s.aiDaily });
+  const st = await loadStatus(), s = st.settings, acc = h('input', { type: 'number', min: 1, step: 'any', value: s.account, required: true }), risk = h('input', { type: 'number', min: .1, max: 5, step: .1, value: s.riskPct, required: true }), watch = h('input', { value: s.watchlist.join(', ') }), auto = h('input', { type: 'checkbox', checked: s.autoAlert }), ai = h('input', { type: 'checkbox', checked: s.aiDaily }), deb = h('input', { type: 'checkbox', checked: s.debate });
   const src = st.sources, rows = [['Claude (agent reasoning)', st.ai, `ANTHROPIC_API_KEY. Used today: ${st.aiUsed} of ${st.aiMax} analyses`], ['Email alerts (Resend)', st.email, 'RESEND_API_KEY and ALERT_EMAIL_TO'], ['Twelve Data (candles, forex)', src.twelveData, 'TWELVE_DATA_API_KEY'], ['Finnhub (live stock prices, news, ratings, earnings dates)', src.finnhub, 'FINNHUB_API_KEY'], ['Reddit', src.reddit, 'REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET'], ['Alpha Vantage (top movers)', src.alphaVantage, 'ALPHA_VANTAGE_API_KEY']];
   view.replaceChildren(h('div.head', null, h('h1', null, 'Settings')), h('div.half', null,
-    h('form.card.stack', { onsubmit: act(async () => { await api('/settings', 'PUT', { account: Number(acc.value), riskPct: Number(risk.value), watchlist: watch.value.split(',').map(x => x.trim()).filter(Boolean), autoAlert: auto.checked, aiDaily: ai.checked }); toast('Settings saved'); }) }, h('h2', null, 'Trading'), h('label', null, 'Account size, USD', acc), h('label', null, 'Risk per trade, % of account (most professionals stay at or below 1)', risk), h('label', null, 'Watchlist, reviewed every trading morning (up to 15)', watch), h('label.check', null, auto, 'Set price alerts for the watchlist automatically'), h('label.check', null, ai, 'Use Claude for the morning watchlist review (each stock counts as one paid analysis)'), h('div', null, h('button.primary', null, 'Save'))),
+    h('form.card.stack', { onsubmit: act(async () => { await api('/settings', 'PUT', { account: Number(acc.value), riskPct: Number(risk.value), watchlist: watch.value.split(',').map(x => x.trim()).filter(Boolean), autoAlert: auto.checked, aiDaily: ai.checked, debate: deb.checked }); toast('Settings saved'); }) }, h('h2', null, 'Trading'), h('label', null, 'Account size, USD', acc), h('label', null, 'Risk per trade, % of account (most professionals stay at or below 1)', risk), h('label', null, 'Watchlist, reviewed every trading morning (up to 15)', watch), h('label.check', null, auto, 'Set price alerts for the watchlist automatically'), h('label.check', null, ai, 'Use Claude for the morning watchlist review (each stock counts as one paid analysis)'), h('label.check', null, deb, 'Hold a bull and bear debate before the final call (more thorough but not yet proven, and more than twice as many Claude requests)'), h('div', null, h('button.primary', null, 'Save'))),
     h('section.card', null, h('h2', null, 'Connections'), h('p.small.dim', null, 'Keys are set on the server, never in the browser.'), h('table', null, h('tbody', null, rows.map(([n, on, how]) => h('tr', null, h('td', null, n, h('div.small.dim', null, how)), h('td.n', null, on ? h('span.up', null, '\u2713 On') : h('span.dim', null, 'Not set')))))), st.email ? h('button.gap', { onclick: act(async () => { await api('/test-email', 'POST', {}); toast('Test email sent'); }) }, 'Send a test email') : null)));
 }
 

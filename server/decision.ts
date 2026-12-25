@@ -9,9 +9,9 @@ export interface Decision { call: Call; score: number; agree: number; total: num
  * Turns seven votes into one call. A veto always wins, and a BUY or SELL needs a majority as well as
  * a high enough weighted score, so one loud agent cannot carry the desk.
  */
-export function decide(votes: Vote[], ctx: { vetoes: string[]; entryType: 'now' | 'pullback' | 'breakout'; dir: Dir }): Decision {
+export function decide(votes: Vote[], ctx: { vetoes: string[]; entryType: 'now' | 'pullback' | 'breakout'; dir: Dir; weights?: Record<AgentId, number> }): Decision {
   let num = 0, den = 0;
-  for (const v of votes) { const w = WEIGHTS[v.agent] * v.confidence; num += w * v.score; den += w; }
+  for (const v of votes) { const w = (ctx.weights ?? WEIGHTS)[v.agent] * v.confidence; num += w * v.score; den += w; }
   const score = den ? clamp(num / den, -1, 1) : 0, side = Math.sign(score), want: Call = side > 0 ? 'BUY' : 'SELL';
   const agree = votes.filter(v => v.vote === want).length, total = votes.length;
   const base = { score, agree, total, vetoes: ctx.vetoes };

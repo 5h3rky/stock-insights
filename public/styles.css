@@ -51,6 +51,7 @@ main { max-width: 1360px; margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2.25r
 .scale { display: grid; grid-template-columns: 9.5rem minmax(120px, 1fr) minmax(0, 1.5fr); gap: 1.1rem; color: var(--dim); font-size: .82rem; } .scale div { display: flex; justify-content: space-between; }
 .brain { border-top: 2px solid var(--ink); } .brain .dot { border-radius: 3px; transform: translate(-50%, -50%) rotate(45deg); }
 .vote { font-weight: 650; font-size: .88rem; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin-top: .8rem; } .sides .points li::before { content: "\2022"; color: var(--dim); }
 .top3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin-top: .8rem; } .top3 a { font-weight: 600; font-size: 1.05rem; line-height: 1.35; display: inline-block; margin: .15rem 0 .3rem; }
 #chart table { margin: 0; } #chart td { padding: 0; border: 0; }
 .scale-y { position: absolute; left: 0; font-size: .8rem; color: var(--dim); background: color-mix(in srgb, var(--card) 80%, transparent); pointer-events: none; }
@@ -66,7 +67,7 @@ table { width: 100%; border-collapse: collapse; margin-top: .7rem; } th { text-a
 #toast { position: fixed; bottom: 1.2rem; left: 50%; transform: translate(-50%, 150%); background: var(--ink); color: var(--bg); padding: .7rem 1.1rem; border-radius: 10px; visibility: hidden; transition: transform .25s, visibility .25s; max-width: 90vw; z-index: 20; } #toast.on { visibility: visible; transform: translate(-50%, 0); }
 @media (max-width: 1000px) { .two, .half { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
-  .top { flex-wrap: wrap; gap: .4rem 1rem; } #search { order: 3; flex: 1 0 100%; max-width: none; } nav { gap: .9rem; font-size: .92rem; } .top3 { grid-template-columns: 1fr; } #chart { height: 320px; }
+  .top { flex-wrap: wrap; gap: .4rem 1rem; } #search { order: 3; flex: 1 0 100%; max-width: none; } nav { gap: .9rem; font-size: .92rem; } .top3, .sides { grid-template-columns: 1fr; } #chart { height: 320px; }
   .seat, .scale { grid-template-columns: minmax(0, 1fr); gap: .25rem; } .pick { grid-template-columns: 4.6rem minmax(0, 1fr) auto; gap: .7rem; } .pick svg { display: none; } .card { padding: 1rem; }
 }
 @media (max-width: 720px) {

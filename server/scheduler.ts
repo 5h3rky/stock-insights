@@ -3,6 +3,7 @@ import { checkAlerts } from './alerts.ts';
 import { isTradingDay, newYork } from './calendar.ts';
 import { db, getSettings, kvGet, kvSet, now } from './db.ts';
 import { discover } from './discover.ts';
+import { judgeVotes } from './skill.ts';
 import { market } from './mcp.ts';
 import type { Candle, Dir, Style } from './types.ts';
 
@@ -38,7 +39,7 @@ export function startScheduler() {
       const ny = newYork();
       if (!isTradingDay()) return;
       if (ny.minutes >= 510 && kvGet('ranMorning', '') !== ny.date) { kvSet('ranMorning', ny.date); await discover(); await watchlist(); }
-      if (ny.minutes >= 980 && kvGet('ranClose', '') !== ny.date) { kvSet('ranClose', ny.date); await scoreCalls(); await discover(); }
+      if (ny.minutes >= 980 && kvGet('ranClose', '') !== ny.date) { kvSet('ranClose', ny.date); await scoreCalls(); await judgeVotes(); await discover(); }
     } catch (e) { console.error('Scheduled job:', e); } finally { busy = false; }
   };
   setInterval(tick, 60_000); void tick();

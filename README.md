@@ -54,26 +54,41 @@ You stay signed in for 30 days. It needs a connection: prices are never shown fr
 | Risk manager | Earnings dates, volatility, liquidity, losses and open risk. Can block any trade |
 | Price alert | Checks prices every minute and emails once when the entry zone is reached |
 | Earnings analyst | The rules' past results, the desk's record, your ledger, and profit or loss for your lot size |
-| Main brain | Weighs the votes and makes the call |
+| Main brain | Judges the debate, weighs the votes and makes the call |
+
+With Claude on, an analysis runs in rounds:
+
+1. Each agent votes on its own.
+2. A bull and a bear each argue their side, then answer each other. Both always argue, so an easy majority still gets challenged.
+3. Each agent may move its vote one modest step, and must say why.
+4. The main brain judges the debate and decides.
+
+Code checks the figures in every argument against the data. Made-up numbers are shown on the page and lower that agent's confidence. The debate is skipped when the risk manager has already blocked the trade, because it could change nothing. You can turn it off in Settings.
+
+**Learning from results.** Every vote is checked later against what the price did. Agents that prove right get up to 1.5 times their starting say, and agents that prove wrong drop to as little as half. The Money page shows this, and whether Claude's changes to the calculated scores are helping.
 
 Rules that code enforces, whatever Claude says:
 
 - Every price, probability and position size is calculated in code. Claude may shade a calculated score by 0.3 at most.
 - BUY or SELL needs a majority of the seven votes and a strong enough weighted score. The main brain can keep that call or make it more cautious, never bolder.
-- New trades are blocked within two days of earnings (except long term), after losing 3% in 24 hours, above 6% total open risk, on stale prices, when the simulated result is clearly negative, or when the same rules have not made money on that instrument over 30 or more past trades.
+- New trades are blocked within two days of earnings (except long term), after losing 3% in 24 hours, above 6% total open risk, on stale prices, when the simulated result is clearly negative, or when the same rules have not made money on that instrument over 30 or more past trades (or have clearly lost over 15 or more).
 - Positions are capped by your risk setting, and by 25% of the account for stocks or 10x for forex.
 
 ## What real data showed
 
-Checked on 25 December 2026 with AAPL, 1155.KL, EUR/USD, USD/JPY and BRK.B, average result per trade after estimated costs, in multiples of the amount risked:
+`research/strategies.ts` compared five common strategies on daily prices for 30 funds, 20 large stocks and 10 currency pairs. Two were picked using 2007 to 2016 only, then checked once on 2017 to 2026. Average result per trade after estimated costs, in multiples of the amount risked, on those later years:
 
-| Style | Result | Reading |
-|---|---|---|
-| Day | -0.54 to +0.02 | Loses money on four of the five |
-| Swing | -0.07 to +0.10 | About break-even: no proven edge |
-| Long term | +0.04 to +0.58 | Only 11 to 16 trades each, in mostly rising markets |
+| Rule | Funds | Stocks | Forex |
+|---|---|---|---|
+| Swing blend (used for Swing) | 0.07 | 0.08 | -0.05 |
+| Long-run trend (used for Long term) | 0.20 | 0.23 | -0.11 |
+| Buying dips in an uptrend (rejected) | 0.02 | 0.01 | -0.01 |
 
-So the chart rules alone are not a reason to trade. Whether the news reading adds anything is unknown until the desk has built up its own record.
+- The trend rule roughly matched buy and hold for its risk. Nothing beat simply holding with statistical confidence.
+- No rule made money on forex in those years. The app says so on every forex analysis.
+- The 20 stocks are companies that are still large today, which flatters their column. The funds are the fairer test.
+- Day trading could not be tested this way: free 15-minute data goes back 60 days. On the five symbols tried, it lost on four.
+- The debate and Claude's news reading are untested. Only the live record can judge them.
 
 ## What it does not do
 

@@ -55,7 +55,7 @@ test('forecast claims no edge on a random walk, and its bands are roughly calibr
   assert.ok(Math.abs(ev) < 0.12, `ev ${ev}`); assert.ok(inside > 0.8 && inside < 0.98, `inside ${inside}`);
 });
 test('backtest finds no meaningful edge in pure noise', () => {
-  const o = { horizon: 15, atrStop: 2, cost: 0.001, allowShort: true };
+  const o = { horizon: 15, atrStop: 2, cost: 0.001, allowShort: true, rule: 'blend' as const };
   let sum = 0, n = 0;
   for (let s = 1; s <= 60; s++) { const b = backtest(walk(900, 0, 0.02, s), o); sum += b.totalR; n += b.trades; }
   assert.ok(n > 500); assert.ok(sum / n < 0.08 && sum / n > -0.2, `expectancy ${sum / n} over ${n}`);

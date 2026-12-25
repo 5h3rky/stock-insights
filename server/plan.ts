@@ -19,7 +19,8 @@ export function makePlan(c: Candle[], f: Features, dir: Dir, style: Style, liveP
   const toEdge = dir * (edge - px) / a;
 
   let type: Plan['type'] = 'now', entry = px, why = 'Price is close to its 20-bar average, so there is no need to chase or wait.';
-  if (stretch > 1.5 || hot) {
+  if (cfg.rule === 'trend') why = 'The trend rule enters at the current price. Waiting for a dip did not improve results when tested on 2017 to 2026.';
+  else if (stretch > 1.5 || hot) {
     type = 'pullback';
     entry = px - dir * clamp(stretch * 0.6, 0.6, 2) * a;
     why = `Price is ${stretch.toFixed(1)} ATR beyond its 20-bar average with RSI ${r.toFixed(0)}. Entering on a pullback gives a better price and a closer stop.`;
@@ -30,15 +31,16 @@ export function makePlan(c: Candle[], f: Features, dir: Dir, style: Style, liveP
   let dist = cfg.atrStop * a;
   // Park the stop just beyond a nearby swing level when that is a similar distance away.
   const lvl = dir > 0 ? support : resistance;
-  if (lvl !== null) { const d = dir * (entry - lvl) + 0.25 * a; if (d > 0.8 * dist && d < 1.4 * dist) dist = d; }
+  if (lvl !== null && cfg.rule !== 'trend') { const d = dir * (entry - lvl) + 0.25 * a; if (d > 0.8 * dist && d < 1.4 * dist) dist = d; }
   dist = Math.min(dist, entry * 0.5);
+  const trend = cfg.rule === 'trend';
   const at = (k: number) => entry + dir * k * dist;
   return {
     dir, type, entry, zone: [entry - 0.15 * a, entry + 0.15 * a], stop: entry - dir * dist, riskPerUnit: dist, atr: a,
     targets: [
-      { price: at(1), r: 1, note: 'Take a third off and move the stop to your entry price' },
-      { price: at(TARGET_R), r: TARGET_R, note: 'Main target: take another third' },
-      { price: Math.max(at(3.5), entry * 0.01), r: 3.5, note: 'Let the last third run on a trailing stop' },
+      { price: at(1), r: 1, note: trend ? 'Milestone: hold, and keep raising the trailing stop' : 'Take a third off and move the stop to your entry price' },
+      { price: at(TARGET_R), r: TARGET_R, note: trend ? 'Milestone: taking some profit here is optional' : 'Main target: take another third' },
+      { price: Math.max(at(3.5), entry * 0.01), r: 3.5, note: trend ? 'Milestone: the trailing stop decides when to leave' : 'Let the last third run on a trailing stop' },
     ],
     trail: `${cfg.atrStop} ATR behind the best close`, support, resistance, why, hold: cfg.hold,
   };

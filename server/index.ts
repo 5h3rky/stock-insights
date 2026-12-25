@@ -10,6 +10,7 @@ import { INTERVALS, parseInstrument, toUsd } from './providers.ts';
 import { analyse, type Analysis } from './agents.ts';
 import { armFromAnalysis, emailReady, listAlerts, sendEmail } from './alerts.ts';
 import { ledgerView, scorecard } from './ledger.ts';
+import { skill } from './skill.ts';
 import { discover } from './discover.ts';
 import { aiReady, aiUsed } from './llm.ts';
 import { startScheduler } from './scheduler.ts';
@@ -43,7 +44,7 @@ const json = (r: ServerResponse, d: unknown, status = 200) => { r.writeHead(stat
 
 const style = z.enum(['day', 'swing', 'long']), pos = z.number().positive().finite();
 const sym = z.string().min(1).max(20).transform((s, c) => { try { return parseInstrument(s).symbol; } catch (e) { c.addIssue({ code: 'custom', message: (e as Error).message }); return z.NEVER; } });
-const Settings = z.object({ account: pos, riskPct: z.number().min(0.1).max(5), watchlist: z.array(sym).max(15), autoAlert: z.boolean(), aiDaily: z.boolean() });
+const Settings = z.object({ account: pos, riskPct: z.number().min(0.1).max(5), watchlist: z.array(sym).max(15), autoAlert: z.boolean(), aiDaily: z.boolean(), debate: z.boolean() });
 const Trade = z.object({ symbol: sym, dir: z.union([z.literal(1), z.literal(-1)]), units: pos, entry: pos, stop: pos.nullable(), target: pos.nullable(), fees: z.number().min(0) });
 const latest = (symbol: string, st: string) => { const r = db.prepare('SELECT body FROM analyses WHERE symbol = ? AND style = ? ORDER BY id DESC LIMIT 1').get(symbol, st) as { body: string } | undefined; return r ? JSON.parse(r.body) as Analysis : null; };
 const running = new Set<string>();
@@ -51,7 +52,7 @@ const running = new Set<string>();
 type Handler = (q: IncomingMessage, r: ServerResponse, u: URL) => Promise<unknown>;
 const need = (u: URL, k: string) => { const v = u.searchParams.get(k); if (!v) throw new Bad(`Missing ${k}`); return v; };
 const routes: Record<string, Handler> = {
-  'GET /api/status': async () => ({ simulated: config.synthetic, ai: aiReady(), aiUsed: aiUsed(), aiMax: config.maxAiPerDay, email: emailReady(), sources: { twelveData: !!config.twelveData, finnhub: !!config.finnhub, alphaVantage: !!config.alphaVantage, reddit: !!config.redditId }, settings: getSettings(), scorecard: scorecard() }),
+  'GET /api/status': async () => ({ simulated: config.synthetic, ai: aiReady(), aiUsed: aiUsed(), aiMax: config.maxAiPerDay, email: emailReady(), sources: { twelveData: !!config.twelveData, finnhub: !!config.finnhub, alphaVantage: !!config.alphaVantage, reddit: !!config.redditId }, settings: getSettings(), scorecard: scorecard(), skill: skill() }),
   'GET /api/search': async (_q, _r, u) => market.search(need(u, 'q').slice(0, 50)),
   'GET /api/news': async () => market.marketNews(),
   'GET /api/discovery': async () => ({ ...kvGet('discovery', { at: 0, scanned: 0, notes: [] as string[], picks: [] }), error: kvGet('discoveryError', null) }),

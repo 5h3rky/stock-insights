@@ -1,6 +1,6 @@
 import { backtest } from './backtest.ts';
 import { closedBars } from './calendar.ts';
-import { features, signalAt, clamp } from './indicators.ts';
+import { features, signalAt, trendAt, clamp } from './indicators.ts';
 import { getHotPosts, getMovers, parseInstrument } from './providers.ts';
 import { market } from './mcp.ts';
 import { kvSet, now } from './db.ts';
@@ -39,14 +39,15 @@ async function run() {
   const pool = [...new Set([...talk.keys(), ...heads.keys(), ...movers, ...LARGE])].filter(s => /^[A-Z]{1,5}(\.[AB])?$/.test(s) && !FUNDS.has(s)).sort((a, b) => buzz(b) - buzz(a)).slice(0, 40);
   const picks: Pick[] = []; let failed = 0;
   for (const s of pool) try {
-    const inst = parseInstrument(s), c = closedBars((await market.candles(s, '1day')).candles, 86400, inst.kind, true), f = features(c), i = c.length - 1, sig = signalAt(f, i);
-    if (!sig) continue;
+    const inst = parseInstrument(s), c = closedBars((await market.candles(s, '1day')).candles, 86400, inst.kind, true), f = features(c), i = c.length - 1, sig = signalAt(f, i), trend = trendAt(f, i);
+    // Only the long-run trend held up on unseen years, so a pick must have it.
+    if (!sig || !trend || trend.score <= 0) continue;
     const last = c[i]!.c, turnover = c.slice(-20).reduce((x, b) => x + b.v * b.c, 0) / 20;
     // Penny stocks and thin names are where hype turns into pump-and-dump, so they are left out.
     if (last < 5 || turnover < 2e7) continue;
     const month = last / c[i - 21]!.c - 1, relVol = f.relVol[i]!, stretch = (last - f.ema20[i]!) / f.atr[i]!, hotNow = f.rsi[i]! > 75 || stretch > 3;
-    const bt = backtest(c, { horizon: STYLES.swing.horizon, atrStop: STYLES.swing.atrStop, cost: COST.stock, allowShort: false });
-    const score = 0.6 * sig.score + 0.2 * clamp((relVol - 1) / 2, 0, 1) + 0.2 * clamp(buzz(s) / 12, 0, 1) - (hotNow ? 0.15 : 0);
+    const bt = backtest(c, { ...STYLES.long, cost: COST.stock, allowShort: false });
+    const score = 0.3 * sig.score + 0.3 * trend.score + 0.2 * clamp((relVol - 1) / 2, 0, 1) + 0.2 * clamp(buzz(s) / 12, 0, 1) - (hotNow ? 0.15 : 0);
     picks.push({
       symbol: s, price: last, score, tech: sig.score, month, relVol, mentions: talk.get(s) ?? 0, headlines: heads.get(s) ?? 0, status: hotNow ? 'Running hot' : sig.score > 0.35 ? 'Trending up' : 'Building',
       reasons: [`${month >= 0 ? 'Up' : 'Down'} ${Math.abs(month * 100).toFixed(0)}% in a month`, relVol > 1.3 ? `Volume ${relVol.toFixed(1)}x normal` : '', last > f.sma50[i]! ? 'Above its 50-day average' : 'Below its 50-day average',

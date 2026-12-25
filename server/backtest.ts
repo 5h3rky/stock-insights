@@ -1,5 +1,5 @@
 import type { Candle, Dir } from './types.ts';
-import { features, signalAt, mean, MIN_BARS } from './indicators.ts';
+import { features, ruleAt, mean, MIN_BARS } from './indicators.ts';
 import { TARGET_R } from './styles.ts';
 
 export interface Backtest {
@@ -13,15 +13,15 @@ export const ENTRY_SCORE = 0.35;
  * already know what happened next, which would make any "backtest" of it look better than it is.
  * Signal on a closed bar, fill at the next open, stop assumed first when a bar spans both levels.
  */
-export function backtest(c: Candle[], o: { horizon: number; atrStop: number; cost: number; allowShort: boolean }): Backtest {
-  const f = features(c), rs: number[] = [];
+export function backtest(c: Candle[], o: { horizon: number; atrStop: number; cost: number; allowShort: boolean; rule: 'blend' | 'trend' }): Backtest {
+  const f = features(c), rs: number[] = [], at = ruleAt(o.rule), trail = o.rule === 'trend';
   for (let i = MIN_BARS; i < c.length - 1; i++) {
-    const s = signalAt(f, i);
+    const s = at(f, i);
     if (!s || Math.abs(s.score) < ENTRY_SCORE) continue;
     const dir: Dir = s.score > 0 ? 1 : -1;
     if (dir < 0 && !o.allowShort) continue;
-    const entry = c[i + 1]!.o, risk = o.atrStop * f.atr[i]!, stop = entry - dir * risk, target = entry + dir * TARGET_R * risk;
-    let r = NaN, j = i + 1;
+    const entry = c[i + 1]!.o, risk = o.atrStop * f.atr[i]!, target = trail ? dir * Infinity : entry + dir * TARGET_R * risk;
+    let r = NaN, j = i + 1, stop = entry - dir * risk, best = entry;
     for (; j < c.length && j <= i + o.horizon; j++) {
       const b = c[j]!;
       if (dir > 0 ? b.l <= stop : b.h >= stop) {
@@ -30,6 +30,10 @@ export function backtest(c: Candle[], o: { horizon: number; atrStop: number; cos
         r = dir * (fill - entry) / risk; break;
       }
       if (dir > 0 ? b.h >= target : b.l <= target) { r = TARGET_R; break; }
+      if (trail) {
+        best = dir > 0 ? Math.max(best, b.c) : Math.min(best, b.c);
+        const next = best - dir * o.atrStop * f.atr[j]!; stop = dir > 0 ? Math.max(stop, next) : Math.min(stop, next);
+      }
     }
     if (Number.isNaN(r)) {
       if (j >= c.length) break; // still open at the end of the data: not a result

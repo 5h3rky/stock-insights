@@ -21,5 +21,6 @@ export interface Vote {
   /** -1 (bearish) to 1 (bullish) */ score: number;
   /** 0 to 1 */ confidence: number;
   headline: string; reasons: string[]; concern?: string;
+  changed?: { from: Call; why: string };
   by: 'code' | 'claude';
 }

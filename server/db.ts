@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY, analysis_id INTEGER, symbol TEXT NOT NULL, dir INTEGER NOT NULL, type TEXT NOT NULL,
   lo REAL NOT NULL, hi REAL NOT NULL, entry REAL NOT NULL, stop REAL NOT NULL, targets TEXT NOT NULL, reasons TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'armed', note TEXT, created INTEGER NOT NULL, expires INTEGER NOT NULL, fired INTEGER);
+CREATE TABLE IF NOT EXISTS agent_votes (
+  analysis_id INTEGER NOT NULL, symbol TEXT NOT NULL, style TEXT NOT NULL, day INTEGER NOT NULL, agent TEXT NOT NULL,
+  score REAL NOT NULL, code_score REAL NOT NULL, ai INTEGER NOT NULL, price REAL NOT NULL, vol REAL NOT NULL, due INTEGER NOT NULL, z REAL);
 CREATE TABLE IF NOT EXISTS trades (
   id INTEGER PRIMARY KEY, symbol TEXT NOT NULL, kind TEXT NOT NULL, dir INTEGER NOT NULL, units REAL NOT NULL,
   entry REAL NOT NULL, stop REAL, target REAL, rate REAL NOT NULL, fees REAL NOT NULL DEFAULT 0, opened INTEGER NOT NULL, exit REAL, closed INTEGER);
@@ -27,5 +30,5 @@ export function kvGet<T>(k: string, fallback: T): T {
 }
 export const kvSet = (k: string, v: unknown) => { db.prepare('INSERT INTO kv VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, JSON.stringify(v)); };
 
-export interface Settings { account: number; riskPct: number; watchlist: string[]; autoAlert: boolean; aiDaily: boolean }
-export const getSettings = (): Settings => ({ account: 10_000, riskPct: 1, watchlist: ['AAPL', 'NVDA', 'EUR/USD'], autoAlert: true, aiDaily: false, ...kvGet<Partial<Settings>>('settings', {}) });
+export interface Settings { account: number; riskPct: number; watchlist: string[]; autoAlert: boolean; aiDaily: boolean; debate: boolean }
+export const getSettings = (): Settings => ({ account: 10_000, riskPct: 1, watchlist: ['AAPL', 'NVDA', 'EUR/USD'], autoAlert: true, aiDaily: false, debate: true, ...kvGet<Partial<Settings>>('settings', {}) });

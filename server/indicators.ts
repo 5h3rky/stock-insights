@@ -89,6 +89,16 @@ export function signalAt(f: Features, i: number): Signal | null {
   return { score: clamp(score, -1, 1), parts };
 }
 
+/** Long-run trend: price against its 200-bar average, confirmed by the 120-bar return. Zero when they disagree. */
+export function trendAt(f: Features, i: number): Signal | null {
+  const base = signalAt(f, i), s200 = f.sma200[i]!;
+  if (!base || Number.isNaN(s200)) return null;
+  const move = Math.log(f.close[i]! / f.close[i - 120]!), up = f.close[i]! > s200;
+  const dir = up && move > 0 ? 1 : !up && move < 0 ? -1 : 0;
+  return { parts: base.parts, score: dir * (0.5 + 0.5 * Math.abs(Math.tanh(move / (f.vol[i]! * Math.sqrt(120))))) };
+}
+export const ruleAt = (rule: 'blend' | 'trend') => rule === 'trend' ? trendAt : signalAt;
+
 /** Swing highs/lows: bars that are the extreme of the 5 bars either side. Confirmed 5 bars late. */
 export function swings(c: Candle[], w = 5, look = 150) {
   const highs: number[] = [], lows: number[] = [];
