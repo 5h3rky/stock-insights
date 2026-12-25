@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock Insights</title>
+<link rel="icon" href="/icon.svg"><link rel="preload" href="/vendor/instrument.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="sim" class="sim" hidden>Demo mode: every price, headline and post on this page is simulated. Do not trade on it.</div>
+<header class="top">
+  <a class="brand" href="#/">Stock Insights</a>
+  <form id="search" role="search">
+    <input id="q" type="search" placeholder="Stock or currency pair: AAPL, 1155.KL, EUR/USD" aria-label="Search a stock or currency pair" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="hits">
+    <ul id="hits" role="listbox" hidden></ul>
+  </form>
+  <nav aria-label="Main"><a href="#/">Discover</a><a href="#/money">Money</a><a href="#/alerts">Alerts</a><a href="#/settings">Settings</a></nav>
+</header>
+<main id="view" tabindex="-1"></main>
+<footer>Automated analysis, not financial advice. Forecasts are often wrong, and you can lose money you invest. Check prices with your broker before you trade.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

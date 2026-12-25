@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: stock-insights
+    runtime: docker
+    plan: starter # the free plan sleeps, which would stop alerts, and has no disk
+    healthCheckPath: /healthz
+    disk: { name: data, mountPath: /data, sizeGB: 1 }
+    envVars:
+      - { key: APP_PASSWORD, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: TWELVE_DATA_API_KEY, sync: false }
+      - { key: FINNHUB_API_KEY, sync: false }
+      - { key: ALPHA_VANTAGE_API_KEY, sync: false }
+      - { key: REDDIT_CLIENT_ID, sync: false }
+      - { key: REDDIT_CLIENT_SECRET, sync: false }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: ALERT_EMAIL_TO, sync: false }
